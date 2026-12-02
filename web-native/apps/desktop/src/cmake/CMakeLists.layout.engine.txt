@@ -1,0 +1,24 @@
+# ==============================================================================
+# Comet Core Layout Engine (DOD Compose Solver + JNI Bridge + Linear Flexbox)
+# Shared single source of truth for Desktop (comet_layout.dll) and CMP (libcomet_layout.so)
+# ==============================================================================
+
+if(NOT DEFINED COMET_LAYOUT_ENGINE_DIR)
+    set(COMET_LAYOUT_ENGINE_DIR "${CMAKE_CURRENT_LIST_DIR}")
+endif()
+
+set(COMET_LAYOUT_FORGE_ROOT "${COMET_LAYOUT_ENGINE_DIR}/forge")
+set(COMET_LAYOUT_MODULES_ROOT "${COMET_LAYOUT_ENGINE_DIR}/modules/comet-engine/cpp")
+set(COMET_LAYOUT_LIB_COMET_ROOT "${COMET_LAYOUT_ENGINE_DIR}/../lib_comet")
+
+set(COMET_LAYOUT_ENGINE_SOURCES
+    "${COMET_LAYOUT_FORGE_ROOT}/rendering/compose/comet_compose_solver.cpp"
+    "${COMET_LAYOUT_FORGE_ROOT}/rendering/bridge/comet_layout_bridge.cpp"
+    "${COMET_LAYOUT_FORGE_ROOT}/rendering/flex/linear_flex_solver.cpp"
+)
+
+set(COMET_LAYOUT_ENGINE_INCLUDES
+    "${COMET_LAYOUT_FORGE_ROOT}"
+    "${COMET_LAYOUT_MODULES_ROOT}"
+    "${COMET_LAYOUT_LIB_COMET_ROOT}"
+)

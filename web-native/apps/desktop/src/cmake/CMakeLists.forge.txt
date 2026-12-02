@@ -1,0 +1,211 @@
+cmake_minimum_required(VERSION 3.20)
+cmake_policy(SET CMP0091 NEW)
+# Written to cache before project() to match Skia static (/MT) runtime
+set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>" CACHE STRING "MSVC runtime library" FORCE)
+project(comet_desktop_runner C CXX)
+
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+
+# Dev-only layout counters
+option(COMET_LAYOUT_STATS "Enable layout counters (dev only)" OFF)
+if(COMET_LAYOUT_STATS)
+    add_compile_definitions(COMET_LAYOUT_STATS)
+endif()
+
+add_compile_definitions(
+    _ALLOW_COMPILER_AND_STL_VERSION_MISMATCH
+    NOMINMAX                  # Prevent min()/max() macro collisions
+    WIN32_LEAN_AND_MEAN       # Reduce Windows header bloat
+)
+
+# Match Skia's /MT static runtime
+set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+function(comet_force_mt_runtime tgt)
+    set_property(TARGET ${tgt} PROPERTY MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+endfunction()
+# Append /MT explicitly for Ninja + clang-cl compatibility with Skia (/MT)
+add_compile_options(/MT$<$<CONFIG:Debug>:d>)
+
+# clang-cl specific flags
+if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+    add_compile_options(
+        -Wno-ignored-attributes
+        -Wno-unknown-pragmas
+        -Wno-unused-private-field
+        -Wno-undefined-var-template
+        /EHsc
+    )
+endif()
+
+# Project and Module Root Aliases
+set(FORGE_PROJECT_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/..")
+set(WEBE_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/../..")
+set(PROJECT_ROOT "${FORGE_PROJECT_ROOT}")
+set(SKIA_ROOT "${WEBE_ROOT}/third_party/skia_124")
+set(SKIA_LIB_DIR "${SKIA_ROOT}/out/Release-x64")
+set(COMET_ROOT "${WEBE_ROOT}/lib_comet")
+set(FORGE_ROOT "${FORGE_PROJECT_ROOT}/forge")
+set(FORGE_DEV_ROOT "${FORGE_PROJECT_ROOT}/forge_dev")
+
+# Lexbor configuration
+set(LEXBOR_BUILD_STATIC ON CACHE BOOL "" FORCE)
+set(LEXBOR_BUILD_SHARED OFF CACHE BOOL "" FORCE)
+set(LEXBOR_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+set(LEXBOR_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
+set(LEXBOR_BUILD_UTILS OFF CACHE BOOL "" FORCE)
+set(LEXBOR_BUILD_BENCHMARKS OFF CACHE BOOL "" FORCE)
+set(LEXBOR_INSTALL_HEADERS OFF CACHE BOOL "" FORCE)
+add_subdirectory(${WEBE_ROOT}/third_party/lexbor ${CMAKE_CURRENT_BINARY_DIR}/third_party/lexbor EXCLUDE_FROM_ALL)
+if(TARGET lexbor_static)
+    comet_force_mt_runtime(lexbor_static)
+endif()
+
+include_directories(
+    ${CMAKE_CURRENT_SOURCE_DIR}
+    ${FORGE_PROJECT_ROOT}
+    ${WEBE_ROOT}
+    ${WEBE_ROOT}/third_party/lexbor/source
+    ${SKIA_ROOT}
+    ${SKIA_ROOT}/include
+    ${COMET_ROOT}
+    ${FORGE_ROOT}
+    ${FORGE_DEV_ROOT}
+    ${FORGE_ROOT}/rendering/webkit_compat
+    ${FORGE_ROOT}/rendering/webkit
+    ${FORGE_ROOT}/rendering/webkit/style
+)
+
+# JNI Support for Comet Layout Native Bridge (JVM / Android)
+if(NOT DEFINED JAVA_HOME AND DEFINED ENV{JAVA_HOME})
+    set(JAVA_HOME "$ENV{JAVA_HOME}")
+elseif(NOT DEFINED JAVA_HOME AND DEFINED ENV{JDK_HOME})
+    set(JAVA_HOME "$ENV{JDK_HOME}")
+endif()
+
+if(DEFINED JAVA_HOME AND EXISTS "${JAVA_HOME}/include/jni.h")
+    message(STATUS "==> [Comet JNI] JDK found: ${JAVA_HOME}")
+    include_directories(
+        "${JAVA_HOME}/include"
+        "${JAVA_HOME}/include/win32"
+    )
+    add_compile_definitions(COMET_JNI_ENABLED=1)
+endif()
+
+# Shared Layout Engine Core
+include("${FORGE_PROJECT_ROOT}/CMakeLists.layout.engine.txt")
+
+set(COMET_COMMON_SOURCES
+    comet_app.cpp
+    zlib_shim.c
+    # Custom CSS & Selectors
+    ${FORGE_ROOT}/css/style_rule.cpp
+    ${COMET_ROOT}/css/css_length.cpp
+    ${COMET_ROOT}/css/css_selector_engine.cpp
+    # DOM & HTML Host Parser
+    ${COMET_ROOT}/dom/document.cpp
+    ${COMET_ROOT}/dom/dom_token_list.cpp
+    ${FORGE_DEV_ROOT}/html/html_host_parser.cpp
+    # Painting
+    ${FORGE_ROOT}/painting/colors.cpp
+    ${COMET_ROOT}/painting/text_style.cpp
+    ${COMET_ROOT}/painting/box_decoration.cpp
+    # Rendering
+    ${FORGE_ROOT}/rendering/paragraph.cpp
+    ${FORGE_ROOT}/rendering/stack.cpp
+    ${FORGE_ROOT}/rendering/box_model.cpp
+    ${FORGE_ROOT}/rendering/flow.cpp
+    ${FORGE_ROOT}/rendering/inline_formatting_context.cpp
+    ${COMET_LAYOUT_ENGINE_SOURCES}
+    ${FORGE_ROOT}/rendering/flex.cpp
+    ${FORGE_ROOT}/rendering/grid/grid_track_parser.cpp
+    ${FORGE_ROOT}/rendering/grid/grid_placement_matrix.cpp
+    ${FORGE_ROOT}/rendering/grid/grid_layout_solver.cpp
+    ${FORGE_ROOT}/rendering/grid/grid.cpp
+    ${FORGE_ROOT}/rendering/webkit/BaselineAlignment.cpp
+    ${FORGE_ROOT}/rendering/webkit/BorderEdge.cpp
+    ${FORGE_ROOT}/rendering/webkit/Grid.cpp
+    ${FORGE_ROOT}/rendering/webkit/GridBaselineAlignment.cpp
+    ${FORGE_ROOT}/rendering/webkit/OrderIterator.cpp
+    ${FORGE_ROOT}/rendering/webkit/style/GridArea.cpp
+    ${FORGE_ROOT}/rendering/webkit/style/GridSpan.cpp
+    ${FORGE_ROOT}/rendering/webkit_compat/webkit_compat.cpp
+    ${FORGE_ROOT}/rendering/viewport.cpp
+    ${FORGE_ROOT}/rendering/scroll_animator.cpp
+    ${FORGE_ROOT}/rendering/profiler_overlay.cpp
+    ${FORGE_ROOT}/rendering/debug_overlay.cpp
+    # Events & Bridge
+    ${COMET_ROOT}/events/event_dispatcher.cpp
+    ${COMET_ROOT}/bridge/http_cache_manager.cpp
+)
+
+set(COMET_LINK_LIBS
+    lexbor_static
+    # Skia m124 — bundled separate libs
+    "${SKIA_LIB_DIR}/skia.lib"
+    "${SKIA_LIB_DIR}/zlib.lib"
+    "${SKIA_LIB_DIR}/harfbuzz.lib"
+    "${SKIA_LIB_DIR}/freetype2.lib"
+    "${SKIA_LIB_DIR}/libpng.lib"
+    "${SKIA_LIB_DIR}/libjpeg.lib"
+    # Windows system libraries
+    ws2_32
+    crypt32
+    urlmon
+    wininet
+    user32
+    gdi32
+    dwrite
+    comdlg32
+    shell32
+    opengl32
+    dbghelp
+    d3d12
+    dxgi
+    d3dcompiler
+    winmm
+)
+
+# Common Object Library (Compiles each source file only ONCE for all executables)
+add_library(comet_common_obj OBJECT ${COMET_COMMON_SOURCES})
+target_compile_definitions(comet_common_obj PUBLIC LEXBOR_STATIC COMET_LAYOUT_BUILD_SHARED)
+comet_force_mt_runtime(comet_common_obj)
+
+# 1. comet_runner.exe
+add_executable(comet_runner comet_runner.cpp $<TARGET_OBJECTS:comet_common_obj>)
+target_link_libraries(comet_runner PRIVATE ${COMET_LINK_LIBS})
+comet_force_mt_runtime(comet_runner)
+
+# 2. comet_html_opener.exe
+add_executable(comet_html_opener comet_html_opener.cpp $<TARGET_OBJECTS:comet_common_obj>)
+target_link_libraries(comet_html_opener PRIVATE ${COMET_LINK_LIBS})
+comet_force_mt_runtime(comet_html_opener)
+
+# 3. comet_debug.exe (Console Debugging & Tree Inspection Utility)
+add_executable(comet_debug comet_debug.cpp $<TARGET_OBJECTS:comet_common_obj>)
+target_link_libraries(comet_debug PRIVATE ${COMET_LINK_LIBS})
+comet_force_mt_runtime(comet_debug)
+
+# 4. comet_test.exe (W3C Conformance Test Suite Runner)
+add_executable(comet_test comet_test.cpp comet_test_events.cpp comet_test_rendering_diagnosis.cpp $<TARGET_OBJECTS:comet_common_obj>)
+target_link_libraries(comet_test PRIVATE ${COMET_LINK_LIBS})
+comet_force_mt_runtime(comet_test)
+
+# 5. comet_app_dev.exe (Standalone Web App Dev Host)
+add_executable(comet_app_dev comet_app_dev.cpp $<TARGET_OBJECTS:comet_common_obj>)
+target_link_libraries(comet_app_dev PRIVATE ${COMET_LINK_LIBS})
+comet_force_mt_runtime(comet_app_dev)
+
+# 6. comet_layout.dll (Native JNI & C-API Shared Library for CMP / Android / Desktop)
+add_library(comet_layout SHARED $<TARGET_OBJECTS:comet_common_obj>)
+target_link_libraries(comet_layout PRIVATE ${COMET_LINK_LIBS})
+comet_force_mt_runtime(comet_layout)
+
+# 7. Layout experiments (counters + cache differential test)
+add_executable(comet_layout_stats ${FORGE_PROJECT_ROOT}/tests/layout_stats/measure_count_test.cpp $<TARGET_OBJECTS:comet_common_obj>)
+target_link_libraries(comet_layout_stats PRIVATE ${COMET_LINK_LIBS})
+comet_force_mt_runtime(comet_layout_stats)
+
+add_executable(comet_layout_diff ${FORGE_PROJECT_ROOT}/tests/layout_stats/measure_cache_differential_test.cpp $<TARGET_OBJECTS:comet_common_obj>)
+target_link_libraries(comet_layout_diff PRIVATE ${COMET_LINK_LIBS})
+comet_force_mt_runtime(comet_layout_diff)
