@@ -1,5 +1,22 @@
 # Comet
 
+[![License](https://img.shields.io/badge/License-AGPL--3.0%20%2F%20Commercial-blue?style=flat-square)](web-native/LICENSE)
+[![GitHub Stars](https://img.shields.io/github/stars/tahasdev/see-comet?style=flat-square)](https://github.com/tahasdev/see-comet)
+[![C++20](https://img.shields.io/badge/C%2B%2B-20-00599C?style=flat-square&logo=cplusplus&logoColor=white)](#)
+[![DOD Layout](https://img.shields.io/badge/DOD-Layout-2ea44f?style=flat-square)](#)
+[![W3C Layout](https://img.shields.io/badge/W3C-Layout-2ea44f?style=flat-square)](#)
+
+[![Skia](https://img.shields.io/badge/Skia-4285F4?style=flat-square)](#)
+[![Direct2D](https://img.shields.io/badge/Direct2D-0078D4?style=flat-square)](#)
+[![Tint](https://img.shields.io/badge/Tint-WGSL-6E40C9?style=flat-square)](#)
+[![Native](https://img.shields.io/badge/Native-Host-333333?style=flat-square)](#)
+[![SDL3](https://img.shields.io/badge/SDL3-173B5E?style=flat-square)](#)
+
+[![Windows](https://img.shields.io/badge/Windows-0078D6?style=flat-square&logo=windows&logoColor=white)](#)
+[![Android](https://img.shields.io/badge/Android-3DDC84?style=flat-square&logo=android&logoColor=white)](#)
+[![Linux](https://img.shields.io/badge/Linux-FCC624?style=flat-square&logo=linux&logoColor=black)](#)
+[![macOS](https://img.shields.io/badge/macOS-000000?style=flat-square&logo=apple&logoColor=white)](#)
+
 ## About
 
 Comet is a modular cross-platform runtime and library ecosystem designed to unify interactive systems under a shared codebase.
